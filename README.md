@@ -1,130 +1,57 @@
-# 📄 AI Resume Analyser
+# AI Resume Analyser
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-FF4B4B.svg)](https://streamlit.io/)
-[![Groq API](https://img.shields.io/badge/Groq%20API-Powered-f05023.svg)](https://groq.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![From PDF to role feedback · Python + Streamlit](docs/cover.svg)
 
-An intelligent, AI-powered resume analysis application built with **Streamlit**, **PyPDF**, and **Groq's Ultra-Fast LLM API** (utilizing `qwen/qwen3.6-27b`, `qwen-2.5-32b`, and `llama-3.3-70b-versatile`). 
+Upload a text-based PDF and choose the job you’re applying for. The app reviews how clearly your résumé describes your skills and experience, suggests role-specific improvements, and prepares an editable Markdown rewrite.
 
-The application delivers deep, multi-dimensional evaluations of PDF resumes across **6 core hiring pillars**, specifically optimized for candidates targeting **Full Stack Developer** and modern software engineering roles.
+**[Review the scoring code](main.py#L119) · [Dependencies](requirements.txt) · [Environment template](.env.example)**
 
----
+## From PDF to feedback
 
-## 🌟 Key Features
+1. **Choose the audience.** Set a target role and experience level. The role starts at *Full Stack Developer* and can be changed.
+2. **Check the extraction.** Upload the PDF and inspect the plain text. If it’s empty, use a searchable PDF or run OCR first.
+3. **Select Analyse Resume.** The app sends the extracted text and target profile to Groq. Separate prompts cover clarity, skills, experience, role fit, an audit and a rewritten résumé.
+4. **Review the suggestions.** Download `Refined_Resume.md` for editing or `Resume_Analysis_Report.md` for the full review. Check every claim and number in the rewrite before using it.
 
-- 📑 **Instant PDF Text Parsing**: Seamless text extraction from PDF files using `pypdf`.
-- ⚡ **Powered by Groq Free-Tier Models**: Super-fast inference with fallback support across Qwen & LLaMA 3.3 models.
-- 🎨 **Modern Dark Glassmorphism UI**: High-end responsive Streamlit interface with custom CSS styling.
-- 🎯 **6 Comprehensive Analysis Pillars**:
-  1. **Content Clarity & Impact**: Evaluates visual hierarchy, active voice, and quantified metrics.
-  2. **Skills Presentation**: Tech stack breakdown (Languages, Frameworks, Databases, DevOps) and missing skill identification.
-  3. **Experience Descriptions**: STAR method compliance audit and automatic high-impact bullet point rewrites.
-  4. **Full Stack Developer Specifics**: Frontend, Backend, Database/DevOps readiness, plus 2 tailored production project recommendations.
-  5. **Overall Score & Audit Checklist**: Quantitative score (out of 100), pass/fail checklist matrix, top strengths, and critical areas for improvement.
-  6. **Refined ATS-Friendly Resume**: Complete Markdown resume rewrite ready for copy-pasting or downloading.
-- 📥 **One-Click Export**: Download the refined resume (`.md`) or the complete evaluation report (`.md`).
+> [!IMPORTANT]
+> Groq receives résumé text during analysis. Remove contact information and any confidential details you don’t want to share. A fictional résumé works well for a first run.
 
----
+## How the score works
 
-## 🏗️ Architecture & Workflow
+The model supplies five sub-scores. Python combines them using fixed weights.
 
-```mermaid
-flowchart TD
-    User([User]) -->|Uploads PDF Resume| StreamlitUI[Streamlit Web Interface]
-    StreamlitUI -->|Extracts Plain Text| PDFParser[PyPDF Reader Engine]
-    PDFParser -->|Sends Structured Prompts| GroqAPI[Groq LLM API]
-    GroqAPI -->|Evaluates 6 Pillars| AnalysisModules[Multi-Category Analysis Engine]
-    AnalysisModules -->|Renders Interactive Tabs| TabbedUI[Streamlit Glassmorphism UI]
-    TabbedUI -->|Export Options| Downloads[Download Markdown Reports & Refined Resume]
+| Experience | Clarity | Skills | Role fit | ATS |
+| ---: | ---: | ---: | ---: | ---: |
+| 25% | 20% | 20% | 20% | 15% |
+
+The score is a writing aid. Model judgments can vary between runs, and the result does not predict a hiring decision.
+
+## Run locally
+
+Use Python 3.11 or newer and a [Groq API key](https://console.groq.com/keys). From the repository root, create a virtual environment and activate it.
+
+```sh
+python -m venv .venv
 ```
 
----
+Use `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash.
 
-## ⚙️ Prerequisites & Environment Setup
-
-### Prerequisites
-- **Python 3.10+** installed on your system.
-- A free **Groq API Key** (Get one at [console.groq.com/keys](https://console.groq.com/keys)).
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Clone & Navigate to Project Directory
-```powershell
-cd c:\Users\LENOVO\Desktop\Projectgen
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run main.py
 ```
 
-### 2. Activate Existing Virtual Environment
-On Windows (PowerShell):
-```powershell
-.\.venv\Scripts\activate
-```
-On Linux/macOS:
-```bash
-source .venv/bin/activate
-```
+Open [localhost:8501](http://localhost:8501). Enter the key in the sidebar or set `GROQ_API_KEY` in a local `.env` file. You can also set `GROQ_MODEL` to an entry in `MODEL_OPTIONS` in [main.py](main.py). Keep keys out of Git.
 
-### 3. Install Dependencies
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+<details>
+<summary>Configuration and troubleshooting</summary>
 
-*Installed dependencies:*
-- `streamlit >= 1.30.0`
-- `groq >= 0.4.2`
-- `pypdf >= 4.0.0`
-- `python-dotenv >= 1.0.0`
+- Streamlit deployments can read the same values from secrets. [config.toml](.streamlit/config.toml) controls the theme.
+- If a request fails, check that your key has access to the selected model. If a non-default model fails, the app retries with its configured default.
+- For a busy port, use `python -m streamlit run main.py --server.port 8502`.
 
-### 4. Configure Environment Variables
-Create or verify your `.env` file in the root directory:
-```env
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=qwen/qwen3.6-27b
-```
+</details>
 
-### 5. Run the Application
-Launch the Streamlit web server using the virtual environment python runner:
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run main.py
-```
-Or with activated environment:
-```powershell
-streamlit run main.py
-```
+## License
 
-Access the application in your browser at:
-`http://localhost:8501`
-
----
-
-## 📁 Project Structure
-
-```
-Projectgen/
-├── .env                 # Environment configuration (API keys, default model)
-├── .env.example         # Template for environment variables
-├── .gitignore           # Git ignore rules
-├── requirements.txt     # Python dependency specifications
-├── README.md            # Project documentation
-├── main.py              # Main Streamlit web application & Groq API logic
-└── .venv/               # Python virtual environment
-```
-
----
-
-## 🔧 Troubleshooting
-
-- **Missing API Key Error**: Ensure `GROQ_API_KEY` is added to `.env` or entered directly into the sidebar text field in the app.
-- **Port Conflict (8501)**: If port 8501 is already in use, run Streamlit on a different port:
-  ```powershell
-  .\.venv\Scripts\python.exe -m streamlit run main.py --server.port 8502
-  ```
-- **PDF Extraction Issues**: Ensure the uploaded PDF contains selectable text (not scanned images/bitmaps).
-
----
-
-## 📜 License
-
-This project is open-source and available under the [MIT License](LICENSE).
+MIT
