@@ -185,7 +185,7 @@ def call_with_fallback(client: Groq, primary: str, system: str, user: str, json_
         return call_groq(client, primary, system, user, json_mode)
     except Exception as e:
         if primary != DEFAULT_MODEL:
-            st.warning(f"Primary model `{primary}` failed ({e}). Retrying with `{DEFAULT_MODEL}`…")
+            # Worker threads must not call Streamlit UI methods.
             return call_groq(client, DEFAULT_MODEL, system, user, json_mode)
         raise
 
@@ -337,7 +337,7 @@ def main():
     with st.sidebar:
         st.header("⚙️ Configuration")
         env_key = get_config_val("GROQ_API_KEY", "")
-        api_key = st.text_input("Groq API Key", type="password", value=env_key,
+        api_key = env_key or st.text_input("Groq API Key", type="password",
                                 help="Get a free key at console.groq.com")
         if api_key:
             st.success("🔑 API Key configured", icon="✅")
@@ -364,6 +364,7 @@ def main():
     with col1:
         st.markdown("### 📤 Upload Resume")
         uploaded_file = st.file_uploader("Upload PDF Resume", type=["pdf"])
+        pasted = "" if uploaded_file else st.text_area("Or paste résumé text", height=160).strip()
     with col2:
         st.markdown("### 🎯 6 Evaluation Pillars")
         st.markdown("""
@@ -375,29 +376,19 @@ def main():
         - ✨ **6. Refined Resume Rewrite**
         """)
 
-    if uploaded_file is not None:
-        # clear stale results if the file changed
-        if st.session_state.get("last_file") != uploaded_file.name:
-            st.session_state.pop("analysis_results", None)
-            st.session_state.pop("score", None)
-            st.session_state["last_file"] = uploaded_file.name
-
-        resume_text = extract_text_from_pdf(uploaded_file)
+    if uploaded_file is not None or pasted:
+        resume_text = extract_text_from_pdf(uploaded_file) if uploaded_file else pasted
         if not resume_text:
             return
+        inputs = (resume_text, target_role, experience_level, model_name)
+        if st.session_state.get("last_inputs") != inputs:
+            st.session_state.pop("analysis_results", None)
+            st.session_state.pop("score", None)
+            st.session_state["last_inputs"] = inputs
 
-        wc, cc = len(resume_text.split()), len(resume_text)
-        st.markdown(f"""
-        <div style="display:flex; gap:1rem; margin:1rem 0;">
-            <span class="metric-badge">📄 Text Extracted</span>
-            <span class="metric-badge" style="background:rgba(56,189,248,0.15); border-color:rgba(56,189,248,0.3); color:#38bdf8;">
-                📝 {wc} Words ({cc} Chars)
-            </span>
-        </div>
-        """, unsafe_allow_html=True)
-
-        with st.expander("🔍 View Extracted Text", expanded=False):
-            st.text_area("Plain text", resume_text, height=180)
+        if uploaded_file:
+            with st.expander("🔍 View Extracted Text", expanded=False):
+                st.text(resume_text)
 
         if st.button("🚀 Analyse Resume", type="primary", width="stretch"):
             if not api_key:
@@ -423,7 +414,7 @@ def main():
                     try:
                         results[cat] = fut.result()
                     except Exception as e:
-                        results[cat] = f"⚠️ Evaluation failed: {e}"
+                        results[cat] = "Evaluation unavailable. Check the Groq key, model and quota."
                     completed += 1
                     progress.progress(
                         int(completed / total * 100),
@@ -441,10 +432,14 @@ def main():
                 sub = json.loads(raw)
                 st.session_state["score"] = compute_score(sub)
             except Exception as e:
-                st.session_state["score"] = {"error": str(e)}
+                st.session_state["score"] = {"error": "Scoring unavailable. Check the Groq key, model and quota."}
 
             st.session_state["analysis_results"] = results
             progress.empty()
+
+    else:
+        st.session_state.pop("analysis_results", None)
+        st.session_state.pop("score", None)
 
     # Render
     if "analysis_results" in st.session_state:
@@ -452,6 +447,8 @@ def main():
         st.markdown("## 📊 Analysis Report")
 
         score = st.session_state.get("score", {})
+        if "error" in score:
+            st.warning(score["error"])
         if "total" in score:
             st.markdown(f"### 🎯 Weighted Score: **{score['total']} / 100**")
             with st.expander("See rubric breakdown"):

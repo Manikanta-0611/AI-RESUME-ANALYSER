@@ -2,7 +2,7 @@
 
 ![From PDF to role feedback · Python + Streamlit](docs/cover.svg)
 
-Upload a text-based PDF and choose the job you’re applying for. The app reviews how clearly your résumé describes your skills and experience, suggests role-specific improvements, and prepares an editable Markdown rewrite.
+Upload a text-based PDF or paste your résumé text and choose the job you’re applying for. The app reviews how clearly your résumé describes your skills and experience, suggests role-specific improvements, and prepares an editable Markdown rewrite.
 
 **[Review the scoring code](main.py#L119) · [Dependencies](requirements.txt) · [Environment template](.env.example)**
 
